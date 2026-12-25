@@ -47,19 +47,24 @@ if ($LASTEXITCODE -ne 0 -or -not (Test-Path (Join-Path $Ext 'manifest.json'))) {
 $ver = (Get-Content -Raw (Join-Path $Ext 'manifest.json') | ConvertFrom-Json).version
 Write-Host "Extension build $ver downloaded."
 
-# Open chrome://extensions and the extension folder so the one-time step is easy
-try { Start-Process -FilePath 'chrome.exe' -ArgumentList 'chrome://extensions/' } catch {}
+# This installer never edits your Chrome profile. It only downloads the build,
+# registers the local updater helper and opens the folder. The one-time
+# "Load unpacked" click is done by Chrome itself. (Automatic loading was removed:
+# the only way to automate it was to launch Chrome off its default profile path,
+# which makes Chrome treat its protected settings and cookies as unreadable and
+# wipe them.)
 try { Start-Process -FilePath 'explorer.exe' -ArgumentList "`"$Ext`"" } catch {}
 
 Write-Host ''
 Write-Host 'Installed.' -ForegroundColor Green
 Write-Host ''
-Write-Host 'One-time finish in Chrome:'
-Write-Host '  1. In the chrome://extensions tab that just opened, turn on Developer mode (top right).'
-Write-Host '  2. Disable or remove the old Browsec extension (only one VPN can control Chrome).'
-Write-Host '  3. Click "Load unpacked" and pick the folder Explorer just opened:'
+Write-Host 'One-time finish in Chrome (the installer does not touch your profile):'
+Write-Host '  1. Open chrome://extensions in a new Chrome tab.'
+Write-Host '  2. Turn on Developer mode (top right).'
+Write-Host '  3. Disable the old Browsec extension (only one VPN can control Chrome).'
+Write-Host '  4. Click "Load unpacked" and pick the folder Explorer just opened:'
 Write-Host "     $Ext"
-Write-Host '  4. Pin "Browsec VPN - Free VPN for Chrome" (the new card). Done.'
+Write-Host '  5. Pin "Browsec VPN - Free VPN for Chrome" (the new card). Done.'
 Write-Host ''
 Write-Host 'Updates: the extension itself asks the local updater for a new build when Chrome'
 Write-Host 'starts, while Chrome is open, and when you open the extension. Nothing runs when'
