@@ -15,19 +15,13 @@ version 4.3.0). It keeps Browsec's own behaviour and premium logic intact, so:
 
 1. Download and double-click **[install.cmd](https://achrafguemati.github.io/browsec-unlocked/install.cmd)**.
    It downloads the latest build to `%LOCALAPPDATA%\BrowsecUnlocked\extension`,
-   registers a tiny local update helper (Chrome native messaging host), and loads
-   the extension into Chrome for you.
-2. If Chrome is open, the installer asks you to close all Chrome windows; it waits
-   (up to 5 minutes) and continues by itself. It then starts Chrome briefly on the
-   same profile, enables Developer mode, loads the extension, switches the old
-   Browsec extensions off (only one VPN can control Chrome), closes Chrome and
-   reopens `chrome://extensions` so you can see the new card.
-3. Pin **Browsec VPN - Free VPN for Chrome** from the puzzle-piece menu (or the
-   extensions menu). Done. No manual "Load unpacked" step.
-
-If anything blocks the automatic step (for example Chrome stays open), the
-installer prints the manual fallback: `chrome://extensions` -> Developer mode ->
-**Load unpacked** -> `%LOCALAPPDATA%\BrowsecUnlocked\extension`.
+   registers a tiny local update helper (Chrome native messaging host), and opens
+   `chrome://extensions`.
+2. In Chrome: turn on **Developer mode** (top right).
+3. Disable or remove the original Browsec extension (only one VPN can control Chrome).
+4. Click **Load unpacked** and choose the folder Explorer opened:
+   `%LOCALAPPDATA%\BrowsecUnlocked\extension`
+5. Pin **Browsec VPN - Free VPN for Chrome** (the new card). Done.
 
 ## Uninstall
 
@@ -88,32 +82,7 @@ locations. That is why this build leaves Browsec's own server logic untouched
 instead of forcing premium flags (which only produced 407 failures and a disabled
 VPN).
 
-## How the installer loads the extension automatically
-
-Chrome has no command-line switch to load an unpacked extension into an existing
-profile, and it ignores remote debugging switches when it is started on the
-default user data directory. `install.ps1` works around both:
-
-- It waits until no Chrome window is open (stopping background-mode leftovers
-  after windows are gone).
-- It creates a temporary directory junction to `%LOCALAPPDATA%\Google\Chrome\User Data`
-  under `%LOCALAPPDATA%\BrowsecUnlocked\chrome-profile-link` and starts Chrome with
-  `--user-data-dir=<junction> --profile-directory=<last used> --remote-debugging-port=<free port>
-  --remote-debugging-address=127.0.0.1 --enable-unsafe-extension-debugging`.
-- Through the local DevTools connection it opens `chrome://extensions`, turns on
-  Developer mode (`chrome.developerPrivate.updateProfileConfiguration`), calls the
-  browser-level `Extensions.loadUnpacked` command with the extension folder, and
-  disables the previous Browsec extensions (`chrome.management.setEnabled`), so
-  only one VPN controls Chrome.
-- It closes Chrome with `Browser.close`, removes the junction, checks that
-  `Secure Preferences` now contains the extension at the right path, and reopens
-  Chrome normally at `chrome://extensions`.
-
-Chrome itself writes the profile entry, MACs and encrypted hashes exactly as if
-you had clicked "Load unpacked", so nothing is edited in the profile by hand.
-The debugging port listens on `127.0.0.1` only and exists for a few seconds.
-
-## Why "Load unpacked" is still needed at all instead of a silent policy install?
+## Why "Load unpacked" once instead of a silent policy install?
 
 Chrome on Windows only force-installs extensions outside the Chrome Web Store on
 machines joined to an AD/Azure AD domain or enrolled in Chrome Enterprise Core.
