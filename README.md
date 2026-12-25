@@ -1,9 +1,15 @@
 # Browsec Unlocked
 
-Auto-updating patched build of the official **Browsec VPN** extension for Chrome
-(base version 4.3.0). Premium-only UI is unlocked in the client, and new official
-releases are picked up automatically - **only while Chrome is running**, the same
-way Chrome updates its own extensions.
+Auto-updating build of the official **Browsec VPN** extension for Chrome (base
+version 4.3.0). It keeps Browsec's own behaviour and premium logic intact, so:
+
+- **Guest / Free Browsec account** - the 8 free countries work, as in the official
+  extension (our only cosmetic change is the "Premium" logo badge).
+- **Premium or free-trial account** (started on browsec.com) - all 44+ locations,
+  premium servers and Smart Settings work fully, because the account really is
+  premium on Browsec's side.
+- New official releases are picked up automatically - **only while Chrome is
+  running** - and the extension no longer requests background-app mode.
 
 ## Install (Windows + Chrome, one time)
 
@@ -28,19 +34,20 @@ and remove the extension card in `chrome://extensions`.
   1. Asks Google's official update endpoint for the current Browsec CRX
      (`clients2.google.com/service/update2/crx`, updatecheck).
   2. Downloads the CRX and verifies its SHA-256 against the `hash_sha256` in the response.
-  3. Unpacks it and applies the 22 exact string replacements in `patch/rules.json`.
-     Every rule must match its expected number of times or the build fails and an
-     issue is opened - a broken upstream change can never be published silently.
+  3. Unpacks it and applies the exact string replacements in `patch/rules.json`
+     (currently 2: cosmetic logo badge in `popup/popup.js`, and the updater block
+     appended to `background.js`). Every rule must match its expected number of
+     times or the build fails and an issue is opened.
   4. Writes `manifest.json` (`version`, `key`, `update_url`, permissions: drops the
      unused `background` permission, adds `nativeMessaging`) and `build-info.json`.
   5. Packs `docs/browsec-unlocked.crx` with Google Chrome, creates the update feed
      `docs/updates.xml`, `docs/version.json` and `docs/latest/extension.zip`, commits
      them and deploys `docs/` to GitHub Pages.
-- **Update check on demand (native messaging, Chrome running only)** - rule `r22`
-  appends a small block to `background.js`. When Chrome starts (`onStartup`), when
-  the extension is installed/updated (`onInstalled`), when the extension wakes up
-  (e.g. popup opened, throttled to once per 30 minutes) and on a 60-minute alarm,
-  it connects to the native host `com.browsec_unlocked.updater` and sends
+- **Update check on demand (native messaging, Chrome running only)** - the block
+  appended to `background.js` runs when Chrome starts (`onStartup`), when the
+  extension is installed/updated (`onInstalled`), when the extension wakes up
+  (e.g. popup opened, throttled to 30 minutes) and on a 60-minute alarm. It
+  connects to the native host `com.browsec_unlocked.updater` and sends
   `{cmd:"check"}`.
   - The host is registered per user in the registry
     (`HKCU\Software\Google\Chrome\NativeMessagingHosts\com.browsec_unlocked.updater`
@@ -57,9 +64,23 @@ and remove the extension card in `chrome://extensions`.
   added" toast, Chrome launching at Windows startup and staying alive after the last
   window closes. The patched manifest drops that permission, so the extension only
   exists while Chrome is open.
-- **Versions** - `<official 3-part version>.<patchRev>`, e.g. `4.3.0.3`.
+- **Versions** - `<official 3-part version>.<patchRev>`, e.g. `4.3.0.4`.
   Bump `patchRev` in `state/sync.json` whenever `patch/rules.json` changes so the
   new build is published and picked up by clients.
+
+## Why the premium servers cannot be "cracked"
+
+Premium proxy servers (`premium_servers` in the server list) are Squid proxies that
+answer `HTTP 407 Proxy Authentication Required (Basic realm="Browsec")`. The
+extension authenticates with `email:access_token` from the Browsec account; the
+proxy checks the account's subscription on Browsec's side. Tested with a real free
+account token: `/account` returns `"premium":false`, the same credentials get 407
+on every premium host, while free hosts answer 200 without auth. Client patches
+cannot change a server-side subscription check - only a Premium account (or
+Browsec's 3-day free trial started at browsec.com/en/premium-trial) unlocks those
+locations. That is why this build leaves Browsec's own server logic untouched
+instead of forcing premium flags (which only produced 407 failures and a disabled
+VPN).
 
 ## Why "Load unpacked" once instead of a silent policy install?
 
@@ -74,7 +95,7 @@ self-hosted CRX files (verified: Chrome 159 silently skipped it). The signed CRX
 
 ```
 config.json            repo, Pages URL, extension id, public key for manifest.key
-patch/rules.json       22 find/replace rules (file, find, replace, count)
+patch/rules.json       2 find/replace rules (file, find, replace, count)
 state/sync.json        official base version, patchRev
 scripts/build.mjs      fetch -> verify -> patch -> pack -> feed
 scripts/zip.mjs        dependency-free ZIP writer
@@ -99,12 +120,6 @@ node scripts/build.mjs
 
 ## Limitations
 
-- The patch only removes client-side gating. The 44 "premium" proxy servers still
-  require a paid account on Browsec's side (they answer HTTP 407); as a guest or
-  free account only the free countries (de, eu, lt, lv, nl, sg, uk, us) route
-  traffic. Premium-only locations are hidden from the picker again so the UI only
-  offers working servers.
-- Free Browsec has no traffic quota; "premium" is about extra locations, speed and
-  Smart Settings.
-- Unofficial, personal use. Browsec's terms may prohibit modification; use at your
-  own risk.
+- Free access is limited to the 8 free countries (de, eu, lt, lv, nl, sg, uk, us)
+  by Browsec's servers; only a Premium/trial account gets the other 44 locations.
+- Unofficial build; Browsec's terms may prohibit modified clients. Use at your own risk.
