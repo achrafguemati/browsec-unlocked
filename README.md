@@ -1,21 +1,21 @@
 # Browsec Unlocked
 
 Auto-updating patched build of the official **Browsec VPN** extension for Chrome
-(base version 4.3.0). Premium-only locations and premium UI options are unlocked
-in the client, and new official releases are picked up automatically.
+(base version 4.3.0). Premium-only UI is unlocked in the client, and new official
+releases are picked up automatically - **only while Chrome is running**, the same
+way Chrome updates its own extensions.
 
 ## Install (Windows + Chrome, one time)
 
 1. Download and double-click **[install.cmd](https://achrafguemati.github.io/browsec-unlocked/install.cmd)**.
    It downloads the latest build to `%LOCALAPPDATA%\BrowsecUnlocked\extension`,
-   installs a small hidden updater, and opens `chrome://extensions`.
+   registers a tiny local update helper (Chrome native messaging host), and opens
+   `chrome://extensions`.
 2. In Chrome: turn on **Developer mode** (top right).
 3. Disable or remove the original Browsec extension (only one VPN can control Chrome).
 4. Click **Load unpacked** and choose the folder Explorer opened:
    `%LOCALAPPDATA%\BrowsecUnlocked\extension`
 5. Pin **Browsec VPN - Free VPN for Chrome** (the new card). Done.
-
-After that, updates install by themselves within about 10-20 minutes of a release.
 
 ## Uninstall
 
@@ -31,20 +31,33 @@ and remove the extension card in `chrome://extensions`.
   3. Unpacks it and applies the 22 exact string replacements in `patch/rules.json`.
      Every rule must match its expected number of times or the build fails and an
      issue is opened - a broken upstream change can never be published silently.
-  4. Writes `manifest.json` (`version`, `key`, `update_url`) and `build-info.json`.
+  4. Writes `manifest.json` (`version`, `key`, `update_url`, permissions: drops the
+     unused `background` permission, adds `nativeMessaging`) and `build-info.json`.
   5. Packs `docs/browsec-unlocked.crx` with Google Chrome, creates the update feed
      `docs/updates.xml`, `docs/version.json` and `docs/latest/extension.zip`, commits
      them and deploys `docs/` to GitHub Pages.
-- **Local updater** - `docs/installer/update.ps1` (started at sign-in by a hidden
-  `wscript` loop, runs every 10 minutes): compares
-  `https://achrafguemati.github.io/browsec-unlocked/latest/version.json` with the
-  local `build-info.json`; if newer, downloads `latest/extension.zip`, checks the
-  manifest version, copies the files over the extension folder and writes
-  `build-info.json` last.
-- **Extension self-reload** - rule `r22` appends a small snippet to `background.js`:
-  every 10 minutes it fetches its own `build-info.json`; when it differs from
-  `chrome.runtime.getManifest().version` it calls `chrome.runtime.reload()`.
-- **Versions** - `<official 3-part version>.<patchRev>`, e.g. `4.3.0.2`.
+- **Update check on demand (native messaging, Chrome running only)** - rule `r22`
+  appends a small block to `background.js`. When Chrome starts (`onStartup`), when
+  the extension is installed/updated (`onInstalled`), when the extension wakes up
+  (e.g. popup opened, throttled to once per 30 minutes) and on a 60-minute alarm,
+  it connects to the native host `com.browsec_unlocked.updater` and sends
+  `{cmd:"check"}`.
+  - The host is registered per user in the registry
+    (`HKCU\Software\Google\Chrome\NativeMessagingHosts\com.browsec_unlocked.updater`
+    -> `native-host\host-manifest.json` -> `native-host\host.cmd` ->
+    `update-host.ps1`). No scheduled task, no Startup shortcut, no background
+    process: Chrome spawns it for the check and it exits right after.
+  - `update-host.ps1` compares `latest/version.json` with the local build, and if
+    newer downloads `latest/extension.zip`, checks the manifest version, copies the
+    files over the extension folder, writes `build-info.json` last, and answers
+    `{updated:true, version}`.
+  - The extension then calls `chrome.runtime.reload()`.
+- **No background app** - the original manifest requested the `background` permission,
+  which makes Chrome treat the extension as a background app: a "New background app
+  added" toast, Chrome launching at Windows startup and staying alive after the last
+  window closes. The patched manifest drops that permission, so the extension only
+  exists while Chrome is open.
+- **Versions** - `<official 3-part version>.<patchRev>`, e.g. `4.3.0.3`.
   Bump `patchRev` in `state/sync.json` whenever `patch/rules.json` changes so the
   new build is published and picked up by clients.
 
@@ -67,6 +80,7 @@ scripts/build.mjs      fetch -> verify -> patch -> pack -> feed
 scripts/zip.mjs        dependency-free ZIP writer
 .github/workflows/sync.yml   scheduled sync + commit + Pages deploy + failure issue
 docs/                  published Pages site (installer, feed, extension.zip, CRX)
+docs/installer/        update-host.ps1 (native host + updater), host.cmd
 ```
 
 ## Development
@@ -88,8 +102,8 @@ node scripts/build.mjs
 - The patch only removes client-side gating. The 44 "premium" proxy servers still
   require a paid account on Browsec's side (they answer HTTP 407); as a guest or
   free account only the free countries (de, eu, lt, lv, nl, sg, uk, us) route
-  traffic. Premium-only locations are hidden from the picker again in this build
-  so the UI only offers working servers.
+  traffic. Premium-only locations are hidden from the picker again so the UI only
+  offers working servers.
 - Free Browsec has no traffic quota; "premium" is about extra locations, speed and
   Smart Settings.
 - Unofficial, personal use. Browsec's terms may prohibit modification; use at your

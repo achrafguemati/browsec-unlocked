@@ -119,6 +119,11 @@ function applyPatches(officialDir, outDir, ourVersion, officialVersion) {
   m.version = ourVersion;
   m.update_url = `${cfg.pagesUrl}/updates.xml`;
   m.key = cfg.publicKey;
+  // Drop the unused "background" permission so Chrome never treats this as a
+  // background app (no startup entry, no "New background app added" toast).
+  // Allow talking to the local updater host only while Chrome is running.
+  m.permissions = (m.permissions || []).filter((p) => p !== 'background');
+  if (!m.permissions.includes('nativeMessaging')) m.permissions.push('nativeMessaging');
   fs.writeFileSync(mp, JSON.stringify(m, null, 2) + '\n');
   // Written last by the local updater too; the extension's self-update check
   // compares this file with chrome.runtime.getManifest().version and reloads.
