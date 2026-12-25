@@ -17,10 +17,11 @@ import { fileURLToPath } from 'node:url';
 import { makeZip } from './zip.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8'));
+const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
+const cfg = readJson(path.join(ROOT, 'config.json'));
 const statePath = path.join(ROOT, 'state', 'sync.json');
-const state = JSON.parse(fs.readFileSync(statePath, 'utf8'));
-const rules = JSON.parse(fs.readFileSync(path.join(ROOT, 'patch', 'rules.json'), 'utf8'));
+const state = readJson(statePath);
+const rules = readJson(path.join(ROOT, 'patch', 'rules.json'));
 const BUILD = path.join(ROOT, 'build');
 const DOCS = path.join(ROOT, 'docs');
 const force = process.env.FORCE === '1' || process.argv.includes('--force');
