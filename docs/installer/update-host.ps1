@@ -7,7 +7,10 @@ param([switch]$Once)
 # (used by install.ps1 for the first download).
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
-$Ext = Join-Path $Root 'extension'
+$Downloads = $null
+try { $Downloads = (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path } catch {}
+if (-not $Downloads -or -not (Test-Path -LiteralPath $Downloads)) { $Downloads = Join-Path $env:USERPROFILE 'Downloads' }
+$Ext = Join-Path $Downloads 'browsec-unlocked'
 $Log = Join-Path $Root 'update.log'
 $Base = 'https://achrafguemati.github.io/browsec-unlocked'
 

@@ -14,16 +14,21 @@ version 4.3.0). It keeps Browsec's own behaviour and premium logic intact, so:
 ## Install (Windows + Chrome, one time)
 
 1. Download and double-click **[install.cmd](https://achrafguemati.github.io/browsec-unlocked/install.cmd)**.
-   It downloads the latest build to `%LOCALAPPDATA%\BrowsecUnlocked\extension`,
+   It downloads the latest build to `%USERPROFILE%\Downloads\browsec-unlocked` (always this folder, never AppData),
    registers a tiny local update helper (Chrome native messaging host), and opens
    the extension folder. It does **not** modify your Chrome profile.
 2. In Chrome, open a new tab and go to `chrome://extensions`.
 3. Turn on **Developer mode** (top right).
 4. Disable or remove the old Browsec extensions (only one VPN can control Chrome).
 5. Click **Load unpacked** and choose the folder Explorer opened:
-   `%LOCALAPPDATA%\BrowsecUnlocked\extension`
+   `%USERPROFILE%\Downloads\browsec-unlocked`
 6. Pin **Browsec VPN - Free VPN for Chrome** (the new card). Done.
 
+> Note: if an older install kept the extension in %LOCALAPPDATA%\BrowsecUnlocked\extension,
+> the installer copies it to Downloads\browsec-unlocked and leaves a junction at the
+> old path so a card already loaded in Chrome keeps working. Updates always go to
+> Downloads\browsec-unlocked.
+>
 > Why is there no automatic "Load unpacked"? The only way to automate it was to
 > start Chrome on a temporary path linked to the profile. Chrome disables
 > App-Bound Encryption when the profile is not at its default path, so it cannot
