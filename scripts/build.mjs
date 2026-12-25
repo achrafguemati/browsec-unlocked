@@ -94,7 +94,7 @@ async function fetchOfficial() {
   return { version, dir };
 }
 
-function applyPatches(officialDir, outDir, ourVersion) {
+function applyPatches(officialDir, outDir, ourVersion, officialVersion) {
   fs.rmSync(outDir, { recursive: true, force: true });
   fs.cpSync(officialDir, outDir, { recursive: true });
   const errors = [];
@@ -119,6 +119,12 @@ function applyPatches(officialDir, outDir, ourVersion) {
   m.update_url = `${cfg.pagesUrl}/updates.xml`;
   m.key = cfg.publicKey;
   fs.writeFileSync(mp, JSON.stringify(m, null, 2) + '\n');
+  // Written last by the local updater too; the extension's self-update check
+  // compares this file with chrome.runtime.getManifest().version and reloads.
+  fs.writeFileSync(
+    path.join(outDir, 'build-info.json'),
+    JSON.stringify({ version: ourVersion, official: officialVersion }, null, 2) + '\n'
+  );
 }
 
 function packCrx(extDir, keyFile, outCrx) {
@@ -195,7 +201,7 @@ async function main() {
     return;
   }
   const extDir = path.join(BUILD, 'extension');
-  applyPatches(official.dir, extDir, ourVersion);
+  applyPatches(official.dir, extDir, ourVersion, official.version);
   console.log(`patch rules applied: ${rules.length}`);
   const keyFile = process.env.KEY_FILE || path.join(process.env.HOME || process.env.USERPROFILE || '', '.browsec-unlocked', 'key.pem');
   const crxLen = packCrx(extDir, keyFile, path.join(DOCS, 'browsec-unlocked.crx'));
