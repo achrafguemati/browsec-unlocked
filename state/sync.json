@@ -1,1 +1,5 @@
-{ "official": "4.3.0", "patchRev": 1 }
+{
+  "official": "4.3.0",
+  "patchRev": 1,
+  "our": "4.3.0.1"
+}
