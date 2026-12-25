@@ -1,0 +1,91 @@
+name: sync
+
+on:
+  schedule:
+    # every 6 hours; GitHub may delay scheduled runs during busy periods
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Rebuild even if the published version is unchanged'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+  issues: write
+
+concurrency:
+  group: sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.build.outputs.changed }}
+      version: ${{ steps.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Write signing key
+        env:
+          KEY: ${{ secrets.CRX_PRIVATE_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then echo "::error::Secret CRX_PRIVATE_KEY is missing"; exit 1; fi
+          printf '%s' "$KEY" > "$RUNNER_TEMP/key.pem"
+          chmod 600 "$RUNNER_TEMP/key.pem"
+
+      - name: Build patched extension
+        id: build
+        env:
+          FORCE: ${{ inputs.force == true && '1' || '0' }}
+          CHROME_BIN: /usr/bin/google-chrome
+          KEY_FILE: ${{ runner.temp }}/key.pem
+        run: node scripts/build.mjs
+
+      - name: Commit docs and state
+        if: steps.build.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs state
+          if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
+          git commit -m "sync: browsec ${{ steps.build.outputs.version }} (official ${{ steps.build.outputs.official }})"
+          git push
+
+      - name: Report failure
+        if: failure() && steps.build.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "Auto-sync failed in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "Another sync failure: $RUN_URL"
+          else
+            gh issue create --title "Auto-sync failed" \
+              --body "The automated Browsec sync failed. The published version was left untouched. See $RUN_URL"
+          fi
+
+  deploy:
+    needs: sync
+    if: needs.sync.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+      - id: deployment
+        uses: actions/deploy-pages@v4
